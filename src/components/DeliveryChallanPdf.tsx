@@ -1,5 +1,6 @@
 import type { Invoice } from "@/lib/types";
 import { formatDate } from "@/lib/calc";
+import { printHtmlDocument } from "@/lib/printHtml";
 import defaultLogoAsset from "@/assets/madeena-logo.png.asset.json";
 import defaultWatermarkAsset from "@/assets/madeena-watermark.png.asset.json";
 
@@ -12,102 +13,8 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
-function printViaHiddenIframe(html: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const iframe = document.createElement("iframe");
-    iframe.style.cssText =
-      "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-    document.body.appendChild(iframe);
-
-    let printed = false;
-    const cleanup = () => {
-      window.setTimeout(() => {
-        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-      }, 1500);
-    };
-
-    const triggerPrint = () => {
-      if (printed) return;
-      printed = true;
-      try {
-        const win = iframe.contentWindow;
-        if (!win) {
-          cleanup();
-          reject(new Error("Print frame unavailable."));
-          return;
-        }
-        win.focus();
-        win.print();
-        resolve();
-      } catch (err) {
-        reject(err);
-      } finally {
-        cleanup();
-      }
-    };
-
-    try {
-      const doc = iframe.contentDocument;
-      if (!doc) {
-        cleanup();
-        reject(new Error("Print frame document unavailable."));
-        return;
-      }
-      iframe.addEventListener("load", () => window.setTimeout(triggerPrint, 250), { once: true });
-      doc.open();
-      doc.write(html);
-      doc.close();
-      if (doc.readyState === "complete") {
-        window.setTimeout(triggerPrint, 250);
-      } else {
-        window.setTimeout(triggerPrint, 600);
-      }
-    } catch (err) {
-      cleanup();
-      reject(err);
-    }
-  });
-}
-
 export async function printDeliveryChallanPdf(invoice: Invoice) {
-  const html = buildDeliveryChallanHtml(invoice);
-  const printWindow = window.open("", "_blank", "width=900,height=1200");
-
-  // Fall back to a hidden HTML iframe when pop-ups are blocked by the browser.
-  if (!printWindow) {
-    await printViaHiddenIframe(html);
-    return;
-  }
-
-  try {
-    let printed = false;
-    const triggerPrint = () => {
-      if (printed || printWindow.closed) return;
-      printed = true;
-      printWindow.focus();
-      printWindow.print();
-    };
-
-    printWindow.addEventListener("load", () => window.setTimeout(triggerPrint, 250), {
-      once: true,
-    });
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
-
-    if (printWindow.document.readyState === "complete") {
-      window.setTimeout(triggerPrint, 250);
-    } else {
-      window.setTimeout(triggerPrint, 600);
-    }
-  } catch (error) {
-    try {
-      printWindow.close();
-    } catch {
-      // noop
-    }
-    throw error;
-  }
+  await printHtmlDocument(buildDeliveryChallanHtml(invoice));
 }
 
 function buildDeliveryChallanHtml(invoice: Invoice): string {

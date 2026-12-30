@@ -2,6 +2,7 @@ import React from "react";
 import * as ReactDOMServer from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
 import type { ProductMasterEntry, InventoryStock, Settings } from "@/lib/types";
+import { printHtmlDocument } from "@/lib/printHtml";
 
 /**
  * Generates an HTML string for a printable QR product specification label,
@@ -290,27 +291,13 @@ export function printProductLabel(
 
   const html = buildLabelHtml(batch, product, warehouseName, locationName, company);
 
-  const popup = window.open(
-    "",
-    "_blank",
-    "width=600,height=600,toolbar=no,menubar=no,scrollbars=yes",
-  );
-  if (!popup) {
-    alert("Popup blocked. Please allow popups to print labels.");
-    return;
-  }
-
-  popup.document.open();
-  popup.document.write(html);
-  popup.document.close();
-
-  setTimeout(() => {
-    popup.focus();
-    popup.print();
-    setTimeout(() => {
-      popup.close();
-    }, 100);
-  }, 300);
+  void printHtmlDocument(html, {
+    popupFeatures: "width=600,height=600,toolbar=no,menubar=no,scrollbars=yes",
+    autoClosePopup: true,
+  }).catch((err) => {
+    console.error("Failed to print label:", err);
+    alert("Failed to open print dialog. Please try again.");
+  });
 }
 
 export async function downloadProductLabel(

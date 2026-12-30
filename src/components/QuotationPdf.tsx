@@ -1,5 +1,6 @@
 import type { Invoice, Quotation } from "@/lib/types";
 import { computeTotals, formatDate, formatINRPlain, numberToIndianWords } from "@/lib/calc";
+import { printHtmlDocument } from "@/lib/printHtml";
 import defaultLogoAsset from "@/assets/madeena-logo.png.asset.json";
 import defaultWatermarkAsset from "@/assets/madeena-watermark.png.asset.json";
 
@@ -17,36 +18,7 @@ function rupee(value: number): string {
 }
 
 export async function printQuotationPdf(quotation: Quotation) {
-  const printWindow = window.open("", "_blank", "width=900,height=1200");
-  if (!printWindow) {
-    throw new Error("Print window was blocked. Please allow pop-ups for this site and try again.");
-  }
-
-  try {
-    printWindow.document.open();
-    printWindow.document.write(buildQuotationPrintHtml(quotation));
-    printWindow.document.close();
-
-    const triggerPrint = () => {
-      printWindow.focus();
-      printWindow.print();
-    };
-
-    if (printWindow.document.readyState === "complete") {
-      window.setTimeout(triggerPrint, 250);
-    } else {
-      printWindow.addEventListener("load", () => window.setTimeout(triggerPrint, 250), {
-        once: true,
-      });
-    }
-  } catch (error) {
-    try {
-      printWindow.close();
-    } catch {
-      // noop
-    }
-    throw error;
-  }
+  await printHtmlDocument(buildQuotationPrintHtml(quotation));
 }
 
 export async function downloadQuotationPdf(quotation: Quotation) {

@@ -78,8 +78,8 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
 
       try {
         // Find Product (Case Insensitive)
-        const skuStr = String(row["Product SKU / Size"] || row["SKU"] || row["Product"] || "").trim().toLowerCase();
-        if (!skuStr) throw new Error("Missing Product SKU / Size");
+        const skuStr = String(row["SKU/SIZE"] || row["Product SKU / Size"] || row["SKU"] || row["Product"] || "").trim().toLowerCase();
+        if (!skuStr) throw new Error("Missing SKU/SIZE");
         
         const product = productMaster.find(p => p.sku?.toLowerCase() === skuStr || p.description?.toLowerCase() === skuStr);
         if (!product) throw new Error(`Product not found: "${skuStr}"`);
@@ -152,8 +152,6 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
         const now = new Date().toISOString();
 
         const lotNo = String(r["Lot Number"] || "").trim();
-        // "Size" column only — never fall back to the SKU/product name column
-        const size = String(r["Size"] || "").trim();
         const grade = String(r["Grade"] || "").trim();
         const thread = String(r["Thread"] || "").trim();
         const finish = String(r["Finish"] || "").trim();
@@ -173,7 +171,6 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
             s.warehouseId === row.warehouseId &&
             s.locationId === row.locationId &&
             cmp(s.lotNo, lotNo) &&
-            cmp(s.size, size) &&
             cmp(s.grade, grade) &&
             cmp(s.thread, thread) &&
             cmp(s.finish, finish) &&
@@ -210,7 +207,6 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
               purchaseDate: String(r["Purchase Date"] || "") || undefined,
               purchaseRate: r["Purchase Rate"] ? Number(r["Purchase Rate"]) : undefined,
               purchaseRef: String(r["Purchase Ref"] || r["Purchase Reference"] || "") || undefined,
-              size: size || undefined,
               grade: grade || undefined,
               thread: thread || undefined,
               threadType: thread || undefined,
@@ -309,7 +305,7 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
                 <tr>
                   <th className="px-3 py-2 font-medium">Status</th>
                   <th className="px-3 py-2 font-medium">Row</th>
-                  <th className="px-3 py-2 font-medium">Product / SKU</th>
+                  <th className="px-3 py-2 font-medium">SKU/SIZE</th>
                   <th className="px-3 py-2 font-medium">Warehouse</th>
                   <th className="px-3 py-2 font-medium">Location</th>
                   <th className="px-3 py-2 font-medium">Type</th>
@@ -328,7 +324,7 @@ export function StockImportDialog({ open, onOpenChange, onSuccess }: Props) {
                       )}
                     </td>
                     <td className="px-3 py-2 text-slate-500">{i + 2}</td>
-                    <td className="px-3 py-2">{String(r.raw["Product SKU / Size"] || r.raw["SKU"] || "-")}</td>
+                    <td className="px-3 py-2">{String(r.raw["SKU/SIZE"] || r.raw["Product SKU / Size"] || r.raw["SKU"] || "-")}</td>
                     <td className="px-3 py-2">{String(r.raw["Warehouse"] || "-")}</td>
                     <td className="px-3 py-2">{String(r.raw["Location / Rack"] || r.raw["Location"] || "-")}</td>
                     <td className="px-3 py-2">

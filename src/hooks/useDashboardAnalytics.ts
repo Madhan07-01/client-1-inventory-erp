@@ -2,8 +2,18 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/lib/store";
 import { computeInvoiceStats, filterByDateRange, type DateRangeFilter } from "@/lib/analytics";
 import { computeTotals, formatINR } from "@/lib/calc";
-import { parseISO, format, isValid, startOfDay, subDays, eachDayOfInterval, eachMonthOfInterval, startOfMonth, formatISO } from "date-fns";
-import type { Invoice, Quotation } from "@/lib/types";
+import {
+  parseISO,
+  format,
+  isValid,
+  startOfDay,
+  startOfMonth,
+} from "date-fns";
+import type { Invoice } from "@/lib/types";
+
+function getInvoiceDateStr(inv: Invoice): string {
+  return inv.date?.trim() || inv.createdAt;
+}
 
 export function useDashboardAnalytics() {
   const [filter, setFilter] = useState<DateRangeFilter>("THIS_MONTH");
@@ -15,7 +25,7 @@ export function useDashboardAnalytics() {
 
   // 1. Filtered Data
   const filteredInvoices = useMemo(() => {
-    return filterByDateRange(invoices, (i) => i.createdAt, filter);
+    return filterByDateRange(invoices, getInvoiceDateStr, filter);
   }, [invoices, filter]);
 
   const filteredQuotations = useMemo(() => {
@@ -30,7 +40,7 @@ export function useDashboardAnalytics() {
     let prevFilter: DateRangeFilter = "LAST_MONTH";
     if (filter === "TODAY") prevFilter = "YESTERDAY";
     if (filter === "LAST_7_DAYS") prevFilter = "ALL"; // simplified
-    const prev = filterByDateRange(invoices, (i) => i.createdAt, prevFilter);
+    const prev = filterByDateRange(invoices, getInvoiceDateStr, prevFilter);
     return computeInvoiceStats(prev);
   }, [invoices, filter]);
 
@@ -59,30 +69,40 @@ export function useDashboardAnalytics() {
     }, 0);
   }, [filteredQuotations]);
 
-  // 3. Revenue Trend Chart
+  // 3. Revenue Trend Chart (grouped by invoice date, sorted chronologically)
   const revenueTrend = useMemo(() => {
-    const grouped = new Map<string, { revenue: number; invoices: number; gst: number }>();
+    const grouped = new Map<
+      string,
+      { sortKey: number; revenue: number; taxableSales: number; invoices: number; gst: number }
+    >();
+    const groupByMonth = filter === "THIS_YEAR" || filter === "ALL";
+
     filteredInvoices.forEach((inv) => {
       if (inv.lifecycle === "CANCELLED" || inv.isDraft) return;
-      const d = parseISO(inv.createdAt);
+      const d = parseISO(getInvoiceDateStr(inv));
       if (!isValid(d)) return;
-      
-      const key = format(d, filter === "THIS_YEAR" || filter === "ALL" ? "MMM yyyy" : "MMM dd");
+
+      const key = format(d, groupByMonth ? "MMM ''yy" : "dd MMM");
+      const sortKey = (groupByMonth ? startOfMonth(d) : startOfDay(d)).getTime();
       const totals = computeTotals(inv);
-      
-      const curr = grouped.get(key) || { revenue: 0, invoices: 0, gst: 0 };
+
+      const curr = grouped.get(key) || { sortKey, revenue: 0, taxableSales: 0, invoices: 0, gst: 0 };
       curr.revenue += totals.grandTotal;
+      curr.taxableSales += totals.taxableAmount;
       curr.gst += totals.gstTotal;
       curr.invoices += 1;
       grouped.set(key, curr);
     });
 
-    return Array.from(grouped.entries()).map(([dateLabel, data]) => ({
-      dateLabel,
-      revenue: data.revenue,
-      invoices: data.invoices,
-      gst: data.gst,
-    }));
+    return Array.from(grouped.entries())
+      .sort((a, b) => a[1].sortKey - b[1].sortKey)
+      .map(([dateLabel, data]) => ({
+        dateLabel,
+        revenue: data.revenue,
+        taxableSales: data.taxableSales,
+        invoices: data.invoices,
+        gst: data.gst,
+      }));
   }, [filteredInvoices, filter]);
 
   // 4. Customer Analytics

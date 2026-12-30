@@ -141,9 +141,13 @@ function Dashboard() {
             />
           </div>
           <div className="lg:col-span-1">
-            <DualBarChart 
-              title="Sales vs GST" 
-              data={revenueTrend.map(d => ({ name: d.dateLabel, revenue: d.revenue, gst: d.gst }))} 
+            <DualBarChart
+              title="Sales vs GST"
+              data={revenueTrend.map((d) => ({
+                name: d.dateLabel,
+                taxableSales: d.taxableSales,
+                gst: d.gst,
+              }))}
             />
           </div>
         </div>

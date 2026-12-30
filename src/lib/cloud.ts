@@ -640,6 +640,24 @@ export const cloud = {
     if (error) throw error;
   },
 
+  /** Batch-upsert product master entries with a pre-fetched userId (avoids repeated auth calls). */
+  async batchUpsertProducts(
+    products: ProductMasterEntry[],
+    userId: string,
+    onChunkSaved?: (savedChunk: ProductMasterEntry[]) => void,
+  ) {
+    if (products.length === 0) return;
+    for (let i = 0; i < products.length; i += 50) {
+      const chunk = products.slice(i, i + 50);
+      const rows = chunk.map((p) => productToRow(p, userId));
+      const { error } = await supabase
+        .from("product_master")
+        .upsert(rows, { onConflict: "id" });
+      if (error) throw error;
+      onChunkSaved?.(chunk);
+    }
+  },
+
   async upsertInvoice(inv: Invoice) {
     const userId = await currentUserId();
     const { error } = await supabase

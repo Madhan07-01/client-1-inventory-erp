@@ -1,7 +1,10 @@
 import {
   isToday,
   isYesterday,
+  isValid,
   subDays,
+  startOfDay,
+  endOfDay,
   startOfMonth,
   endOfMonth,
   startOfQuarter,
@@ -12,7 +15,7 @@ import {
   parseISO,
   subMonths,
 } from "date-fns";
-import type { Invoice, Customer, InventoryStock } from "./types";
+import type { Invoice } from "./types";
 import { computeTotals } from "./calc";
 
 export type DateRangeFilter =
@@ -27,6 +30,19 @@ export type DateRangeFilter =
   | "THIS_YEAR"
   | "CUSTOM";
 
+export const DATE_RANGE_OPTIONS: { value: DateRangeFilter; label: string }[] = [
+  { value: "TODAY", label: "Today" },
+  { value: "YESTERDAY", label: "Yesterday" },
+  { value: "LAST_7_DAYS", label: "Last 7 Days" },
+  { value: "LAST_30_DAYS", label: "Last 30 Days" },
+  { value: "THIS_MONTH", label: "This Month" },
+  { value: "LAST_MONTH", label: "Last Month" },
+  { value: "THIS_QUARTER", label: "This Quarter" },
+  { value: "THIS_YEAR", label: "This Year" },
+  { value: "ALL", label: "All Time" },
+  { value: "CUSTOM", label: "Custom Range" },
+];
+
 export function filterByDateRange<T>(
   items: T[],
   dateFieldExtractor: (item: T) => string,
@@ -37,24 +53,24 @@ export function filterByDateRange<T>(
 
   const now = new Date();
   let start: Date;
-  let end: Date = now;
+  let end: Date = endOfDay(now);
 
   switch (filter) {
     case "TODAY":
       return items.filter((item) => {
         const itemDate = parseISO(dateFieldExtractor(item));
-        return isToday(itemDate);
+        return isValid(itemDate) && isToday(itemDate);
       });
     case "YESTERDAY":
       return items.filter((item) => {
         const itemDate = parseISO(dateFieldExtractor(item));
-        return isYesterday(itemDate);
+        return isValid(itemDate) && isYesterday(itemDate);
       });
     case "LAST_7_DAYS":
-      start = subDays(now, 7);
+      start = startOfDay(subDays(now, 7));
       break;
     case "LAST_30_DAYS":
-      start = subDays(now, 30);
+      start = startOfDay(subDays(now, 30));
       break;
     case "THIS_MONTH":
       start = startOfMonth(now);
@@ -74,18 +90,25 @@ export function filterByDateRange<T>(
       start = startOfYear(now);
       end = endOfYear(now);
       break;
-    case "CUSTOM":
-      if (!customRange) return items;
-      start = customRange.start;
-      end = customRange.end;
+    case "CUSTOM": {
+      if (!customRange || !isValid(customRange.start) || !isValid(customRange.end)) {
+        return items;
+      }
+      const [from, to] =
+        customRange.start <= customRange.end
+          ? [customRange.start, customRange.end]
+          : [customRange.end, customRange.start];
+      start = startOfDay(from);
+      end = endOfDay(to);
       break;
+    }
     default:
       return items;
   }
 
   return items.filter((item) => {
     const itemDate = parseISO(dateFieldExtractor(item));
-    return isWithinInterval(itemDate, { start, end });
+    return isValid(itemDate) && isWithinInterval(itemDate, { start, end });
   });
 }
 

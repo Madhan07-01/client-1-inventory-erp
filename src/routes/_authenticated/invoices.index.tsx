@@ -9,9 +9,21 @@ import { toast } from "sonner";
 import { printInvoicePdf } from "@/components/InvoicePdf";
 import { printDeliveryChallanPdf } from "@/components/DeliveryChallanPdf";
 import { cloud } from "@/lib/cloud";
-import { isToday, startOfMonth, parseISO, isAfter } from "date-fns";
-import { TrendChart } from "@/components/analytics/TrendChart";
+import { isToday, isValid, parseISO, format, startOfMonth } from "date-fns";
 import { KpiCard } from "@/components/analytics/KpiCard";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import {
+  DATE_RANGE_OPTIONS,
+  filterByDateRange,
+  type DateRangeFilter,
+} from "@/lib/analytics";
 import { IndianRupee, FileText, Receipt, TrendingUp, AlertCircle } from "lucide-react";
 import {
   AlertDialog,
@@ -43,6 +55,9 @@ function InvoicesList() {
   const [showCancelled, setShowCancelled] = useState(false);
   const [showDrafts, setShowDrafts] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [dateFilter, setDateFilter] = useState<DateRangeFilter>("THIS_MONTH");
+  const [customStart, setCustomStart] = useState(() => format(startOfMonth(new Date()), "yyyy-MM-dd"));
+  const [customEnd, setCustomEnd] = useState(() => format(new Date(), "yyyy-MM-dd"));
 
   // Debounce search query
   useEffect(() => {
@@ -115,49 +130,52 @@ function InvoicesList() {
   }
 
   // Analytics
+  const periodLabel = useMemo(() => {
+    if (dateFilter === "CUSTOM") return "Custom Range";
+    return DATE_RANGE_OPTIONS.find((o) => o.value === dateFilter)?.label ?? "This Month";
+  }, [dateFilter]);
+
   const analytics = useMemo(() => {
-    const today = new Date();
-    const monthStart = startOfMonth(today);
+    const getInvoiceDateStr = (inv: Invoice) => inv.date?.trim() || inv.createdAt;
+    const customRange =
+      dateFilter === "CUSTOM" && customStart && customEnd
+        ? { start: parseISO(customStart), end: parseISO(customEnd) }
+        : undefined;
 
-    let thisMonthRevenue = 0;
-    let thisMonthGst = 0;
-    let thisMonthCount = 0;
-    let todaysCount = 0;
+    const periodInvoices = filterByDateRange(invoices, getInvoiceDateStr, dateFilter, customRange);
+
+    let periodRevenue = 0;
+    let periodGst = 0;
+    let periodCount = 0;
     let highestInvoice = 0;
-    let totalRevenue = 0;
-    // Assuming no payment tracking yet, pending is N/A or simplified.
 
-    invoices.forEach(inv => {
+    periodInvoices.forEach((inv) => {
       if (inv.lifecycle === "CANCELLED" || inv.isDraft) return;
       const t = computeTotals(inv);
-      const invDate = parseISO(inv.createdAt);
-      
-      totalRevenue += t.grandTotal;
+      periodRevenue += t.grandTotal;
+      periodGst += t.gstTotal;
+      periodCount++;
       highestInvoice = Math.max(highestInvoice, t.grandTotal);
-
-      if (isAfter(invDate, monthStart)) {
-        thisMonthRevenue += t.grandTotal;
-        thisMonthGst += t.gstTotal;
-        thisMonthCount++;
-      }
-      if (isToday(invDate)) {
-        todaysCount++;
-      }
     });
 
-    const activeCount = invoices.filter(i => i.lifecycle !== "CANCELLED" && !i.isDraft).length;
-    const avgValue = activeCount > 0 ? totalRevenue / activeCount : 0;
+    let todaysCount = 0;
+    invoices.forEach((inv) => {
+      if (inv.lifecycle === "CANCELLED" || inv.isDraft) return;
+      const d = parseISO(getInvoiceDateStr(inv));
+      if (isValid(d) && isToday(d)) todaysCount++;
+    });
+
+    const avgValue = periodCount > 0 ? periodRevenue / periodCount : 0;
 
     return {
-      activeCount,
-      thisMonthRevenue,
-      thisMonthGst,
-      thisMonthCount,
+      periodRevenue,
+      periodGst,
+      periodCount,
       todaysCount,
       highestInvoice,
       avgValue,
     };
-  }, [invoices]);
+  }, [invoices, dateFilter, customStart, customEnd]);
 
   return (
     <AppShell>
@@ -169,17 +187,55 @@ function InvoicesList() {
               Generate, review, and export your bills.
             </p>
           </div>
-          <Button onClick={() => navigate({ to: "/invoices/new" })} className="gap-2 w-full sm:w-auto">
-            <Plus className="h-4 w-4" />
-            New Invoice
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Select
+              value={dateFilter}
+              onValueChange={(val) => setDateFilter(val as DateRangeFilter)}
+            >
+              <SelectTrigger className="w-full sm:w-[170px] bg-white">
+                <SelectValue placeholder="Select Date Range" />
+              </SelectTrigger>
+              <SelectContent>
+                {DATE_RANGE_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {dateFilter === "CUSTOM" && (
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <Input
+                  type="date"
+                  value={customStart}
+                  max={customEnd || undefined}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="bg-white w-full sm:w-[145px]"
+                  aria-label="Start date"
+                />
+                <span className="text-xs text-muted-foreground shrink-0">to</span>
+                <Input
+                  type="date"
+                  value={customEnd}
+                  min={customStart || undefined}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="bg-white w-full sm:w-[145px]"
+                  aria-label="End date"
+                />
+              </div>
+            )}
+            <Button onClick={() => navigate({ to: "/invoices/new" })} className="gap-2 w-full sm:w-auto">
+              <Plus className="h-4 w-4" />
+              New Invoice
+            </Button>
+          </div>
         </div>
 
         {/* Invoice KPIs */}
         <div className="flex overflow-x-auto gap-4 pb-2 snap-x -mx-4 px-4 sm:mx-0 sm:px-0">
-          <KpiCard className="min-w-[240px] snap-center shrink-0" label="This Month Revenue" value={formatINR(analytics.thisMonthRevenue)} icon={IndianRupee} tint="#3b82f6" />
-          <KpiCard className="min-w-[240px] snap-center shrink-0" label="This Month GST" value={formatINR(analytics.thisMonthGst)} icon={Receipt} tint="#f59e0b" />
-          <KpiCard className="min-w-[240px] snap-center shrink-0" label="Invoices This Month" value={analytics.thisMonthCount} icon={FileText} tint="#10b981" />
+          <KpiCard className="min-w-[240px] snap-center shrink-0" label={`${periodLabel} Revenue`} value={formatINR(analytics.periodRevenue)} icon={IndianRupee} tint="#3b82f6" />
+          <KpiCard className="min-w-[240px] snap-center shrink-0" label={`${periodLabel} GST`} value={formatINR(analytics.periodGst)} icon={Receipt} tint="#f59e0b" />
+          <KpiCard className="min-w-[240px] snap-center shrink-0" label={`Invoices (${periodLabel})`} value={analytics.periodCount} icon={FileText} tint="#10b981" />
           <KpiCard className="min-w-[240px] snap-center shrink-0" label="Today's Invoices" value={analytics.todaysCount} icon={AlertCircle} tint="#8b5cf6" />
           <KpiCard className="min-w-[240px] snap-center shrink-0" label="Average Invoice" value={formatINR(analytics.avgValue)} icon={TrendingUp} tint="#0ea5e9" />
           <KpiCard className="min-w-[240px] snap-center shrink-0" label="Highest Invoice" value={formatINR(analytics.highestInvoice)} icon={TrendingUp} tint="#f43f5e" />

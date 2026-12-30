@@ -284,7 +284,7 @@ export function printProductLabel(
   company?: Settings["company"]
 ) {
   if (!product.sku) {
-    alert("This product needs an SKU before printing a label.");
+    alert("This product needs an SKU/SIZE before printing a label.");
     return;
   }
 
@@ -321,7 +321,7 @@ export async function downloadProductLabel(
   company?: Settings["company"]
 ) {
   if (!product.sku) {
-    alert("This product needs an SKU before downloading a label.");
+    alert("This product needs an SKU/SIZE before downloading a label.");
     return;
   }
 

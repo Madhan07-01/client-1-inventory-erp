@@ -18,6 +18,7 @@ import { Plus, Pencil, Trash2, Search, Printer, Download, X, AlertTriangle, Rota
 import { toast } from "sonner";
 import { cloud } from "@/lib/cloud";
 import { printProductLabel, downloadProductLabel } from "@/components/ProductLabelPdf";
+import { ProductImportDialog } from "@/components/inventory/ProductImportDialog";
 
 type EditableProduct = {
   id: string;
@@ -54,6 +55,7 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
   const [viewMode, setViewMode] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<EditableProduct | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [importDialogOpen, setImportDialogOpen] = useState(false);
 
   const filtered = useMemo(() => {
     let result = products.filter(p => viewMode === "active" ? (p.active !== false) : (p.active === false));
@@ -80,7 +82,7 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
   function handleSave() {
     if (!editing) return;
     if (!editing.sku.trim()) {
-      toast.error("SKU / Product Code is required");
+      toast.error("SKU/SIZE is required");
       return;
     }
     if (!editing.description.trim()) {
@@ -249,8 +251,16 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
               Manage your product catalogue and specifications.
             </p>
           </div>
-          <div className="flex gap-2">
-            <Button onClick={() => setEditing(emptyProduct())} className="gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              onClick={() => setImportDialogOpen(true)}
+              className="gap-2 w-full sm:w-auto"
+            >
+              <Download className="h-4 w-4 rotate-180" />
+              Import Excel
+            </Button>
+            <Button onClick={() => setEditing(emptyProduct())} className="gap-2 w-full sm:w-auto">
               <Plus className="h-4 w-4" />
               Add Product
             </Button>
@@ -298,7 +308,7 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search description or SKU..."
+                placeholder="Search description or SKU/SIZE..."
                 className="bg-transparent outline-none text-sm flex-1 min-w-[200px]"
               />
             </div>
@@ -327,7 +337,7 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
                       }}
                     />
                   </th>
-                  <th className="px-3 py-2.5 sm:px-5 sm:py-3 font-medium">SKU</th>
+                  <th className="px-3 py-2.5 sm:px-5 sm:py-3 font-medium">SKU/SIZE</th>
                   <th className="px-3 py-2.5 sm:px-5 sm:py-3 font-medium">Description</th>
                   <th className="px-3 py-2.5 sm:px-5 sm:py-3 font-medium text-right">Total Stock</th>
                   <th className="px-3 py-2.5 sm:px-5 sm:py-3 font-medium text-center">Status</th>
@@ -438,7 +448,7 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">SKU / Product Code *</Label>
+                  <Label className="text-xs text-muted-foreground">SKU/SIZE *</Label>
                   <Input
                     value={editing.sku}
                     onChange={(e) =>
@@ -520,6 +530,12 @@ export function ProductMasterManager({ onViewStock }: { onViewStock?: (sku: stri
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ProductImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onSuccess={() => setImportDialogOpen(false)}
+      />
 
     </div>
   );

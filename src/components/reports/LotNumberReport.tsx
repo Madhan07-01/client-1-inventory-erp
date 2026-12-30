@@ -504,7 +504,7 @@ function LotReportBody({
           <table className="w-full text-sm">
             <thead className="bg-muted/30 text-left text-muted-foreground">
               <tr>
-                <th className="px-4 py-3 font-medium">SKU / Code</th>
+                <th className="px-4 py-3 font-medium">SKU/SIZE</th>
                 <th className="px-4 py-3 font-medium">Description</th>
                 <th className="px-4 py-3 font-medium text-right">Current Stock</th>
               </tr>

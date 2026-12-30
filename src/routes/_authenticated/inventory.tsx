@@ -145,7 +145,6 @@ function InventoryPage() {
             s.warehouseId === adjustData.warehouseId &&
             s.locationId === adjustData.locationId &&
             (s.lotNo || "") === (adjustData.lotNo || "") &&
-            (s.size || "") === (adjustData.size || "") &&
             (s.grade || "") === (adjustData.grade || "") &&
             (s.thread || "") === (adjustData.thread || "") &&
             (s.finish || "") === (adjustData.finish || "") &&
@@ -185,7 +184,6 @@ function InventoryPage() {
           purchaseDate: adjustData.purchaseDate || undefined,
           purchaseRate: adjustData.purchaseRate ? Number(adjustData.purchaseRate) : undefined,
           purchaseRef: adjustData.purchaseRef || undefined,
-          size: adjustData.size || undefined,
           grade: adjustData.grade || undefined,
           thread: adjustData.threadType || adjustData.thread || undefined,
           threadType: adjustData.threadType || adjustData.thread || undefined,
@@ -213,7 +211,6 @@ function InventoryPage() {
           purchaseDate: adjustData.purchaseDate || undefined,
           purchaseRate: adjustData.purchaseRate ? Number(adjustData.purchaseRate) : undefined,
           purchaseRef: adjustData.purchaseRef || undefined,
-          size: adjustData.size || undefined,
           grade: adjustData.grade || undefined,
           thread: adjustData.threadType || adjustData.thread || undefined,
           threadType: adjustData.threadType || adjustData.thread || undefined,
@@ -269,21 +266,21 @@ function InventoryPage() {
       inventoryStock.forEach((s) => {
         productTotals[s.productId] = (productTotals[s.productId] || 0) + s.quantity;
       });
-      const headers = ["SKU", "Description", "Total Stock"];
+      const headers = ["SKU/SIZE", "Description", "Total Stock"];
       csvStr += headers.map(escapeCsv).join(",") + "\n";
       activeProducts.forEach((p) => {
         csvStr += [p.sku, p.description, productTotals[p.id] || 0].map(escapeCsv).join(",") + "\n";
       });
     } else if (exportType === "FLAT_STOCK") {
-      const headers = ["Description", "SKU", "Warehouse", "Location", "Lot No", "Supplier", "Size", "Grade", "Thread", "Finish", "Purchase Rate", "Purchase Date", "Quantity"];
+      const headers = ["Description", "SKU/SIZE", "Warehouse", "Location", "Lot No", "Supplier", "Grade", "Thread", "Finish", "Purchase Rate", "Purchase Date", "Quantity"];
       csvStr += headers.map(escapeCsv).join(",") + "\n";
       stockView.forEach((s) => {
-        const row = [s.productName, s.sku, s.warehouseName, s.locationName, s.lotNo, s.supplier, s.size, s.grade, s.thread, s.finish, s.purchaseRate, s.purchaseDate, s.quantity];
+        const row = [s.productName, s.sku, s.warehouseName, s.locationName, s.lotNo, s.supplier, s.grade, s.thread, s.finish, s.purchaseRate, s.purchaseDate, s.quantity];
         csvStr += row.map(escapeCsv).join(",") + "\n";
       });
     } else if (exportType === "PIVOT") {
       const whNames = warehouses.map((w) => w.name);
-      const headers = ["Description", "SKU", ...whNames, "Total Stock"];
+      const headers = ["Description", "SKU/SIZE", ...whNames, "Total Stock"];
       csvStr += headers.map(escapeCsv).join(",") + "\n";
       const pMap: Record<string, { desc: string; sku: string; whQty: Record<string, number>; total: number }> = {};
       activeProducts.forEach((p) => {
@@ -369,7 +366,6 @@ function InventoryPage() {
       s.productName.toLowerCase().includes(q) ||
       s.sku.toLowerCase().includes(q) ||
       s.lotNo.toLowerCase().includes(q) ||
-      s.size.toLowerCase().includes(q) ||
       s.grade.toLowerCase().includes(q) ||
       s.brandName.toLowerCase().includes(q)
     );
@@ -642,10 +638,6 @@ function InventoryPage() {
                         <Input className="mt-1" placeholder="Invoice / PO number" value={adjustData.purchaseRef} onChange={(e) => patch({ purchaseRef: e.target.value })} />
                       </div>
                       <div>
-                        <Label>Size</Label>
-                        <Input className="mt-1" placeholder="e.g. M10, M12" value={adjustData.size} onChange={(e) => patch({ size: e.target.value })} />
-                      </div>
-                      <div>
                         <Label>Grade</Label>
                         <Input className="mt-1" placeholder="e.g. 8.8, 10.9, SS304" value={adjustData.grade} onChange={(e) => patch({ grade: e.target.value })} />
                       </div>
@@ -745,7 +737,7 @@ function InventoryPage() {
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Input
-                  placeholder="Search by SKU, Product, Brand, Size, Grade, Lot..."
+                  placeholder="Search by SKU/SIZE, Product, Brand, Grade, Lot..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full sm:w-80 bg-white"
@@ -793,11 +785,10 @@ function InventoryPage() {
                       </th>
                       <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium w-8"></th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Product</th>
-                    <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">SKU</th>
+                    <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">SKU/SIZE</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Warehouse</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Location</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Lot No</th>
-                    <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Size</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium">Grade</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium text-right">Stock</th>
                     <th className="px-3 py-2.5 sm:px-4 sm:py-3 font-medium w-16 text-center">Actions</th>
@@ -861,7 +852,6 @@ function InventoryPage() {
                             <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">{row.warehouseName}</td>
                             <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-muted-foreground whitespace-nowrap">{row.locationName}</td>
                             <td className="px-3 py-2.5 sm:px-4 sm:py-3 font-mono text-xs whitespace-nowrap">{row.lotNo}</td>
-                            <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">{row.size}</td>
                             <td className="px-3 py-2.5 sm:px-4 sm:py-3 whitespace-nowrap">{row.grade}</td>
                             <td className="px-3 py-2.5 sm:px-4 sm:py-3 text-right whitespace-nowrap">
                               <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${row.quantity <= 0 ? "bg-red-100 text-red-800" : row.quantity < 10 ? "bg-yellow-100 text-yellow-800" : "bg-green-100 text-green-800"}`}>
@@ -983,7 +973,7 @@ function InventoryPage() {
                           </tr>
                           {isExpanded && hasDetails && (
                             <tr key={`${row.id}-detail`} className="bg-muted/10">
-                              <td colSpan={11} className="px-4 py-3 sm:px-8">
+                              <td colSpan={10} className="px-4 py-3 sm:px-8">
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-muted-foreground">
                                   {row.brandName && row.brandName !== "-" && <div><span className="font-medium text-foreground">Brand:</span> {row.brandName}</div>}
                                   {row.supplier && row.supplier !== "-" && <div><span className="font-medium text-foreground">Supplier:</span> {row.supplier}</div>}
@@ -1044,7 +1034,7 @@ function InventoryPage() {
                 <RadioGroupItem value="FLAT_STOCK" id="r2" className="mt-1" />
                 <div className="grid gap-1">
                   <Label htmlFor="r2" className="font-semibold">Flat Stock List (with Batch Details)</Label>
-                  <p className="text-sm text-muted-foreground">Full ledger with lot, supplier, size, grade, finish, and purchase details per batch.</p>
+                  <p className="text-sm text-muted-foreground">Full ledger with lot, supplier, grade, finish, and purchase details per batch.</p>
                 </div>
               </div>
               <div className="flex items-start space-x-3 space-y-0 p-2">

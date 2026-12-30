@@ -416,7 +416,7 @@ function AdminScannerPage() {
                 </div>
                 <h2 className="text-2xl font-bold">{scannedProduct.description}</h2>
                 <div className="text-sm text-muted-foreground mt-1 font-mono">
-                  SKU / Code: {scannedProduct.sku || "N/A"}
+                  SKU/SIZE: {scannedProduct.sku || "N/A"}
                 </div>
               </div>
               
@@ -465,7 +465,6 @@ function AdminScannerPage() {
                     <h4 className="text-sm font-semibold mb-2">Scanned Variant Details</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                       <div><span className="text-muted-foreground block text-xs">Lot No</span>{scannedBatch.lotNo || "—"}</div>
-                      <div><span className="text-muted-foreground block text-xs">Size</span>{scannedBatch.size || "—"}</div>
                       <div><span className="text-muted-foreground block text-xs">Grade</span>{scannedBatch.grade || "—"}</div>
                       <div><span className="text-muted-foreground block text-xs">Finish</span>{scannedBatch.finish || "—"}</div>
                       <div><span className="text-muted-foreground block text-xs">Warehouse</span>{warehouses.find(w => w.id === scannedBatch.warehouseId)?.name || scannedBatch.warehouseId}</div>
@@ -490,7 +489,6 @@ function AdminScannerPage() {
                         <tr>
                           <th className="px-4 py-2 font-medium">Warehouse</th>
                           <th className="px-4 py-2 font-medium">Lot No</th>
-                          <th className="px-4 py-2 font-medium">Size</th>
                           <th className="px-4 py-2 font-medium">Grade</th>
                           <th className="px-4 py-2 font-medium text-right">Stock</th>
                         </tr>
@@ -502,7 +500,6 @@ function AdminScannerPage() {
                             <tr key={v.id}>
                               <td className="px-4 py-2">{wName}</td>
                               <td className="px-4 py-2">{v.lotNo || "—"}</td>
-                              <td className="px-4 py-2">{v.size || "—"}</td>
                               <td className="px-4 py-2">{v.grade || "—"}</td>
                               <td className="px-4 py-2 text-right font-medium">{v.quantity}</td>
                             </tr>
@@ -576,7 +573,7 @@ function AdminScannerPage() {
             </DialogHeader>
             {editingProduct && (
               <div className="space-y-3">
-                <Field label="SKU / Product Code">
+                <Field label="SKU/SIZE">
                   <Input
                     value={editingProduct.sku}
                     onChange={(e) =>
@@ -594,7 +591,7 @@ function AdminScannerPage() {
                   />
                 </Field>
                   <p className="text-xs text-muted-foreground rounded-md bg-muted/40 p-3 mt-4">
-                    💡 Inventory details like size, grade, finish, lot number, supplier and purchase rate are managed through <strong>Warehouse Ledger Adjustments</strong> — not here.
+                    💡 Inventory details like grade, finish, lot number, supplier and purchase rate are managed through <strong>Warehouse Ledger Adjustments</strong> — not here.
                   </p>
                 </div>
             )}

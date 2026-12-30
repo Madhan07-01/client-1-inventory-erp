@@ -226,14 +226,13 @@ export function QuotationEditor({
     const parts: string[] = [];
     const product = settings.productMaster.find((p) => p.id === batch.productId);
     if (product) {
-      parts.push(`SKU: ${product.sku || product.description}`);
+      parts.push(`SKU/SIZE: ${product.sku || product.description}`);
     }
     if (batch.lotNo) parts.push(`Lot: ${batch.lotNo}`);
     if (batch.grade) parts.push(`Grade: ${batch.grade}`);
     const threadType = batch.thread || batch.threadType;
     if (threadType) parts.push(`Thread Type: ${threadType}`);
     if (batch.category) parts.push(`Status: ${batch.category}`);
-    if (batch.size) parts.push(`Size: ${batch.size}`);
     if (batch.finish) parts.push(`Finish: ${batch.finish}`);
     if (batch.brandName) parts.push(`Brand: ${batch.brandName}`);
     if (batch.supplier) parts.push(`Supplier: ${batch.supplier}`);

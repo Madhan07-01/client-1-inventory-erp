@@ -107,14 +107,24 @@ function InvoicesList() {
   }
 
   async function handlePrint(id: string) {
-    const src = invoices.find((i) => i.id === id);
-    if (!src) return;
-    await printInvoicePdf(src);
+    const src = sourceInvoices.find((i) => i.id === id) ?? invoices.find((i) => i.id === id);
+    if (!src) {
+      toast.error("Invoice not found");
+      return;
+    }
+    try {
+      await printInvoicePdf(src);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to print invoice");
+    }
   }
 
   async function handlePrintChallan(id: string) {
-    const src = invoices.find((i) => i.id === id);
-    if (!src) return;
+    const src = sourceInvoices.find((i) => i.id === id) ?? invoices.find((i) => i.id === id);
+    if (!src) {
+      toast.error("Invoice not found");
+      return;
+    }
     try {
       await printDeliveryChallanPdf(src);
     } catch (err) {
@@ -123,7 +133,7 @@ function InvoicesList() {
   }
 
   function handleCancel(id: string) {
-    const src = invoices.find((i) => i.id === id);
+    const src = sourceInvoices.find((i) => i.id === id) ?? invoices.find((i) => i.id === id);
     if (!src) return;
     saveInvoice({ ...src, lifecycle: "CANCELLED" }, src);
     toast.success("Invoice cancelled");

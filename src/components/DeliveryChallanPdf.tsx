@@ -12,28 +12,93 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, "&#39;");
 }
 
+function printViaHiddenIframe(html: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const iframe = document.createElement("iframe");
+    iframe.style.cssText =
+      "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    document.body.appendChild(iframe);
+
+    let printed = false;
+    const cleanup = () => {
+      window.setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1500);
+    };
+
+    const triggerPrint = () => {
+      if (printed) return;
+      printed = true;
+      try {
+        const win = iframe.contentWindow;
+        if (!win) {
+          cleanup();
+          reject(new Error("Print frame unavailable."));
+          return;
+        }
+        win.focus();
+        win.print();
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        cleanup();
+      }
+    };
+
+    try {
+      const doc = iframe.contentDocument;
+      if (!doc) {
+        cleanup();
+        reject(new Error("Print frame document unavailable."));
+        return;
+      }
+      iframe.addEventListener("load", () => window.setTimeout(triggerPrint, 250), { once: true });
+      doc.open();
+      doc.write(html);
+      doc.close();
+      if (doc.readyState === "complete") {
+        window.setTimeout(triggerPrint, 250);
+      } else {
+        window.setTimeout(triggerPrint, 600);
+      }
+    } catch (err) {
+      cleanup();
+      reject(err);
+    }
+  });
+}
+
 export async function printDeliveryChallanPdf(invoice: Invoice) {
+  const html = buildDeliveryChallanHtml(invoice);
   const printWindow = window.open("", "_blank", "width=900,height=1200");
+
+  // Fall back to a hidden HTML iframe when pop-ups are blocked by the browser.
   if (!printWindow) {
-    throw new Error("Print window was blocked. Please allow pop-ups for this site and try again.");
+    await printViaHiddenIframe(html);
+    return;
   }
 
   try {
-    printWindow.document.open();
-    printWindow.document.write(buildDeliveryChallanHtml(invoice));
-    printWindow.document.close();
-
+    let printed = false;
     const triggerPrint = () => {
+      if (printed || printWindow.closed) return;
+      printed = true;
       printWindow.focus();
       printWindow.print();
     };
 
+    printWindow.addEventListener("load", () => window.setTimeout(triggerPrint, 250), {
+      once: true,
+    });
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+
     if (printWindow.document.readyState === "complete") {
       window.setTimeout(triggerPrint, 250);
     } else {
-      printWindow.addEventListener("load", () => window.setTimeout(triggerPrint, 250), {
-        once: true,
-      });
+      window.setTimeout(triggerPrint, 600);
     }
   } catch (error) {
     try {
@@ -46,12 +111,27 @@ export async function printDeliveryChallanPdf(invoice: Invoice) {
 }
 
 function buildDeliveryChallanHtml(invoice: Invoice): string {
-  const totalWeight = invoice.weight || invoice.items.reduce((sum, it) => sum + (it.quantity || 0), 0).toString();
-  const itemsHtml = invoice.items
+  const company = invoice.company ?? ({} as Invoice["company"]);
+  const deliverCustomer = invoice.customer ?? ({} as Invoice["customer"]);
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+
+  const rawWeight = String(invoice.weight ?? "").trim();
+  const cleanedWeight = rawWeight.replace(/\s*kgs?\.?\s*$/i, "").trim();
+  const totalWeight =
+    cleanedWeight ||
+    String(items.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0));
+
+  const itemsHtml = items
     .map((item, index) => {
       const quantity = item.quantity ?? 0;
-      const rawUnit = String((item as any).unit || "").trim();
-      const unit = (!rawUnit || rawUnit.toUpperCase() === "NOS" || rawUnit.toUpperCase() === "NOS." || rawUnit.toUpperCase() === "NO") ? "KGS" : rawUnit;
+      const rawUnit = String((item as { unit?: unknown }).unit || "").trim();
+      const unit =
+        !rawUnit ||
+        rawUnit.toUpperCase() === "NOS" ||
+        rawUnit.toUpperCase() === "NOS." ||
+        rawUnit.toUpperCase() === "NO"
+          ? "KGS"
+          : rawUnit;
       const qtyText = quantity ? `${quantity} ${unit}` : "";
       return `<tr>
         <td>${index + 1}</td>
@@ -61,18 +141,18 @@ function buildDeliveryChallanHtml(invoice: Invoice): string {
     })
     .join("");
 
-  const logoSrc = invoice.company.logoDataUrl || defaultLogoAsset.url;
-  const watermarkSrc = invoice.company.watermarkDataUrl || defaultWatermarkAsset.url;
+  const logoSrc = company.logoDataUrl || defaultLogoAsset.url;
+  const watermarkSrc = company.watermarkDataUrl || defaultWatermarkAsset.url;
   const logo = `<img class="logo" src="${escapeHtml(logoSrc)}" alt="Logo" />`;
   const watermark = `<div class="watermark"><img src="${escapeHtml(watermarkSrc)}" alt="" /></div>`;
-  const signature = invoice.company.signatureDataUrl
-    ? `<img class="signature" src="${escapeHtml(invoice.company.signatureDataUrl)}" alt="Signature" />`
+  const signature = company.signatureDataUrl
+    ? `<img class="signature" src="${escapeHtml(company.signatureDataUrl)}" alt="Signature" />`
     : `<div class="signature-spacer"></div>`;
 
   const infoRows: Array<{ label: string; value: string }> = [
-    { label: "Challan No", value: `DC-${invoice.number}` },
+    { label: "Challan No", value: `DC-${invoice.number || ""}` },
     { label: "Date", value: formatDate(invoice.date) },
-    { label: "Invoice Ref", value: invoice.number },
+    { label: "Invoice Ref", value: invoice.number || "" },
   ];
 
   if (invoice.transportMode) infoRows.push({ label: "Transport", value: invoice.transportMode });
@@ -87,13 +167,14 @@ function buildDeliveryChallanHtml(invoice: Invoice): string {
     .join("");
 
   // customer holds name/phone/address/gstin; shipTo overrides city/state/pincode
-  const deliverCustomer = invoice.customer;
   const locationOverride = invoice.shipTo;
   const deliverToLine = [
     locationOverride?.city ?? deliverCustomer.state,
     locationOverride?.state,
     locationOverride?.pincode,
-  ].filter(Boolean).join(", ");
+  ]
+    .filter(Boolean)
+    .join(", ");
 
   return `<!doctype html>
 <html>
@@ -157,16 +238,16 @@ function buildDeliveryChallanHtml(invoice: Invoice): string {
         <div class="top-header-logo">${logo}</div>
         <div class="top-header-center">
           <span class="tax-invoice-title">DELIVERY CHALLAN</span>
-          <div class="company-name">${escapeHtml(invoice.company.name)}</div>
-          <div class="company-tagline">${escapeHtml(invoice.company.companyTagline)}</div>
+          <div class="company-name">${escapeHtml(company.name)}</div>
+          <div class="company-tagline">${escapeHtml(company.companyTagline)}</div>
         </div>
         <div class="top-header-spacer" aria-hidden="true"></div>
       </div>
       <header class="header">
         <div class="company-info">
-          <div class="meta">GSTIN: <strong>${escapeHtml(invoice.company.gstin)}</strong></div>
-          <div class="meta">${escapeHtml(invoice.company.address)}</div>
-          <div class="meta">Phone: ${escapeHtml(invoice.company.phone)}${invoice.company.phone2 ? ` / ${escapeHtml(invoice.company.phone2)}` : ""}${invoice.company.email ? ` &middot; ${escapeHtml(invoice.company.email)}` : ""}</div>
+          <div class="meta">GSTIN: <strong>${escapeHtml(company.gstin)}</strong></div>
+          <div class="meta">${escapeHtml(company.address)}</div>
+          <div class="meta">Phone: ${escapeHtml(company.phone)}${company.phone2 ? ` / ${escapeHtml(company.phone2)}` : ""}${company.email ? ` &middot; ${escapeHtml(company.email)}` : ""}</div>
         </div>
       </header>
 
@@ -196,7 +277,7 @@ function buildDeliveryChallanHtml(invoice: Invoice): string {
         <tfoot>
           <tr style="font-weight:700;border-top:2px solid #cfd6dd;">
             <td colspan="2" style="text-align:right;padding:8px 6px;">Total Weight</td>
-            <td class="right" style="padding:8px 6px;">${totalWeight} KGS</td>
+            <td class="right" style="padding:8px 6px;">${escapeHtml(totalWeight)} KGS</td>
           </tr>
         </tfoot>
       </table>
@@ -207,7 +288,7 @@ function buildDeliveryChallanHtml(invoice: Invoice): string {
         </div>
         <div class="signature-box">
           ${signature}
-          <div class="signature-line" style="margin-top: 4px;">Authorized Signature<br />For ${escapeHtml(invoice.company.name)}</div>
+          <div class="signature-line" style="margin-top: 4px;">Authorized Signature<br />For ${escapeHtml(company.name)}</div>
         </div>
       </div>
       </div>
